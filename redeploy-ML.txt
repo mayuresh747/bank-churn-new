@@ -1,0 +1,17 @@
+# Quick redeploy command (5-10 minutes)
+az ml online-endpoint create --name "azure-14nov-ep" --resource-group "azure-14Nov" --workspace-name "azure-14Nov-WS"
+
+az ml online-deployment create \
+  --name "azure-14nov-model-1" \
+  --endpoint-name "azure-14nov-ep" \
+  --model "azureml:azure-14nov-model:1" \
+  --instance-type "Standard_D2as_v4" \
+  --instance-count 1 \
+  --resource-group "azure-14Nov" \
+  --workspace-name "azure-14Nov-WS"
+
+
+
+# Delete endpoint
+
+az ml online-endpoint delete --name "azure-14nov-ep" --resource-group "azure-14Nov" --workspace-name "azure-14Nov-WS" --yes --no-wait

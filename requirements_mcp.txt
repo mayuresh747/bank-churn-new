@@ -1,0 +1,31 @@
+# MCP Server Dependencies
+# Install with: pip install -r requirements_mcp.txt
+
+# Core MCP SDK
+mcp>=1.0.0
+
+# Azure integrations
+requests>=2.31.0
+
+# Environment variables
+python-dotenv>=1.0.0
+
+# Data handling (use newer versions compatible with Python 3.13)
+pandas>=2.2.0
+numpy>=1.26.0
+
+# Agent integrations (optional - install as needed)
+# Uncomment and install when ready to use:
+
+# SendGrid for email
+# sendgrid==6.11.0
+
+# Twilio for SMS
+# twilio==8.10.0
+
+# Google Calendar API
+# google-auth==2.23.4
+# google-auth-oauthlib==1.1.0
+# google-auth-httplib2==0.1.1
+# google-api-python-client==2.108.0
+
