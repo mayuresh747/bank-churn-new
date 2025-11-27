@@ -51,6 +51,8 @@ logging.basicConfig(
 # Initialize MCP server
 server = Server("bank-churn-server")
 
+# Global session for connection reuse
+session = requests.Session()
 
 # ============================================================================
 # TOOL 1: PREDICT CHURN (Calls Azure ML)
@@ -227,6 +229,21 @@ async def list_tools() -> list[Tool]:
                 },
                 "required": ["customer_id", "customer_name", "callback_datetime"]
             }
+        ),
+        Tool(
+            name="generate_dashboard_insights",
+            description="Generate strategic insights for the executive dashboard based on aggregated metrics.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "total_customers": {"type": "integer"},
+                    "average_risk": {"type": "number"},
+                    "high_risk_count": {"type": "integer"},
+                    "revenue_at_risk": {"type": "number"},
+                    "top_risk_country": {"type": "string"}
+                },
+                "required": ["total_customers", "average_risk", "high_risk_count", "revenue_at_risk", "top_risk_country"]
+            }
         )
     ]
 
@@ -245,6 +262,8 @@ async def call_tool(name: str, arguments: Any) -> list[TextContent]:
         return await send_sms_tool(arguments)
     elif name == "schedule_callback":
         return await schedule_callback_tool(arguments)
+    elif name == "generate_dashboard_insights":
+        return await generate_dashboard_insights_tool(arguments)
     else:
         raise ValueError(f"Unknown tool: {name}")
 
@@ -354,7 +373,7 @@ async def predict_churn_tool(args: dict) -> list[TextContent]:
                 "Authorization": f"Bearer {ML_API_KEY}"
             }
             
-            response = requests.post(ML_ENDPOINT, json=payload, headers=headers, timeout=30)
+            response = session.post(ML_ENDPOINT, json=payload, headers=headers, timeout=30)
             response.raise_for_status()
             
             ml_result = response.json()
@@ -622,7 +641,7 @@ Generate the email body only (no subject line needed)."""
         }
         
         # Use the OPENAI_ENDPOINT directly (it already contains the full URL)
-        response = requests.post(
+        response = session.post(
             OPENAI_ENDPOINT,  # Use the complete URL from .env
             json=payload,
             headers=headers,
@@ -980,3 +999,105 @@ if __name__ == "__main__":
     # Any debugging should go to stderr only
     asyncio.run(main())
 
+
+async def generate_dashboard_insights_tool(args: dict) -> list[TextContent]:
+    """
+    Generate strategic insights for dashboard
+
+    Args:
+        args: Dictionary with metrics
+
+    Returns:
+        List with TextContent containing HTML formatted insights
+    """
+    try:
+        total_customers = args["total_customers"]
+        avg_risk = args["average_risk"]
+        high_risk_count = args["high_risk_count"]
+        revenue_at_risk = args["revenue_at_risk"]
+        top_country = args["top_risk_country"]
+
+        # Check if we're in demo mode
+        if not OPENAI_ENDPOINT or OPENAI_ENDPOINT == "YOUR_OPENAI_ENDPOINT":
+            # Demo mode: Return simulated insights
+            risk_percent = avg_risk * 100
+
+            insights = f"""
+            <h4 class="text-white font-medium mb-2">Portfolio Health Analysis</h4>
+            <p class="mb-4">
+                Analysis of {total_customers} customers indicates a <strong>{risk_percent:.1f}% average churn probability</strong>.
+                Immediate attention is required for {high_risk_count} high-value accounts.
+            </p>
+
+            <h4 class="text-white font-medium mb-2">Key Risk Factors</h4>
+            <ul class="list-disc pl-5 mb-4 space-y-1">
+                <li><strong>Geographic Concentration:</strong> {top_country} shows the highest volatility.</li>
+                <li><strong>Revenue Exposure:</strong> ${revenue_at_risk:,.0f} in annual revenue is currently at risk.</li>
+            </ul>
+
+            <h4 class="text-white font-medium mb-2">Recommended Actions</h4>
+            <ul class="list-disc pl-5 space-y-1">
+                <li>Launch targeted retention campaign for {top_country} region.</li>
+                <li>Schedule relationship reviews for top 10% of at-risk customers.</li>
+            </ul>
+            """
+
+            return [TextContent(
+                type="text",
+                text=json.dumps(insights) # Return as JSON string to match other tools
+            )]
+
+        # Production mode: Call Azure OpenAI
+        prompt = f"""You are a senior banking strategy consultant. Analyze these portfolio metrics and provide 3 strategic insights in HTML format.
+
+Metrics:
+- Total Analyzed: {total_customers}
+- Average Churn Risk: {avg_risk:.1%}
+- High Risk Customers: {high_risk_count}
+- Revenue at Risk: ${revenue_at_risk:,.0f}
+- Top Risk Region: {top_country}
+
+Format Requirements:
+- Use <h4> for headers (class="text-white font-medium mb-2")
+- Use <p> for text (class="mb-4")
+- Use <ul> and <li> for lists (class="list-disc pl-5 space-y-1")
+- Highlight key numbers with <strong>
+- Be concise, professional, and action-oriented.
+"""
+
+        payload = {
+            "messages": [
+                {"role": "system", "content": "You are a banking strategy expert."},
+                {"role": "user", "content": prompt}
+            ],
+            "max_tokens": 500,
+            "temperature": 0.5
+        }
+
+        headers = {
+            "Content-Type": "application/json",
+            "api-key": OPENAI_API_KEY
+        }
+
+        response = session.post(
+            OPENAI_ENDPOINT,
+            json=payload,
+            headers=headers,
+            timeout=30
+        )
+        response.raise_for_status()
+
+        ai_response = response.json()
+        insights = ai_response["choices"][0]["message"]["content"]
+
+        return [TextContent(
+            type="text",
+            text=json.dumps(insights)
+        )]
+
+    except Exception as e:
+        error_msg = f"<p>Error generating insights: {str(e)}</p>"
+        return [TextContent(
+            type="text",
+            text=json.dumps(error_msg)
+        )]

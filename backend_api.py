@@ -53,68 +53,119 @@ class EmailRequest(BaseModel):
     subject: str
     message: str
 
-# Global MCP Session Manager
-class MCPSessionManager:
+# -----------------------------------------------------------------------------
+# MCP Worker Implementation
+# -----------------------------------------------------------------------------
+
+class MCPWorker:
+    """
+    Manages the MCP session in a dedicated background task.
+    This ensures that the 'stdio_client' context manager is always entered and exited
+    within the same task, avoiding 'RuntimeError: Attempted to exit cancel scope in a different task'.
+    """
     def __init__(self):
-        self.session: Optional[ClientSession] = None
-        self.exit_stack = None
-        self.read_stream = None
-        self.write_stream = None
+        self.queue = asyncio.Queue()
+        self.running = False
+        self.task = None
 
-    async def connect(self):
-        print("🔵 Connecting to MCP Server...")
-        import sys
-        python_path = sys.executable
-        mcp_server_path = str(Path(__file__).parent / "mcp_server_simple.py")
-        
-        server_params = StdioServerParameters(
-            command=python_path,
-            args=[mcp_server_path],
-            env=None
-        )
-        
-        self.client_ctx = stdio_client(server_params)
-        self.read_stream, self.write_stream = await self.client_ctx.__aenter__()
-        
-        self.session = ClientSession(self.read_stream, self.write_stream)
-        await self.session.__aenter__()
-        await self.session.initialize()
-        print("🟢 MCP Server Connected!")
+    async def start(self):
+        self.running = True
+        self.task = asyncio.create_task(self._worker_loop())
+        print("🟢 MCP Worker Started")
 
-    async def call_tool(self, name: str, args: dict):
-        if not self.session:
-            await self.connect()
-        
+    async def stop(self):
+        self.running = False
+        if self.task:
+            self.task.cancel()
+            try:
+                await self.task
+            except asyncio.CancelledError:
+                pass
+        print("🔴 MCP Worker Stopped")
+
+    async def call_tool(self, name: str, args: dict) -> Dict[str, Any]:
+        """Public API to call a tool. Returns the result or error dict."""
+        future = asyncio.get_running_loop().create_future()
+        await self.queue.put((name, args, future))
         try:
-            result = await self.session.call_tool(name, args)
-            if result.content and len(result.content) > 0:
-                return json.loads(result.content[0].text)
-            return {"error": "No content"}
+            return await future
         except Exception as e:
-            print(f"🔴 MCP Call Error: {e}")
-            # Try reconnecting once
-            await self.close()
-            await self.connect()
-            result = await self.session.call_tool(name, args)
-            if result.content and len(result.content) > 0:
-                return json.loads(result.content[0].text)
             return {"error": str(e)}
 
-    async def close(self):
-        if self.session:
-            await self.session.__aexit__(None, None, None)
-        if self.client_ctx:
-            await self.client_ctx.__aexit__(None, None, None)
+    async def _worker_loop(self):
+        """Main loop that manages the connection and processes requests."""
+        while self.running:
+            try:
+                print("🔵 Connecting to MCP Server...")
+                # Initialize connection
+                import sys
+                python_path = sys.executable
+                mcp_server_path = str(Path(__file__).parent / "mcp_server_simple.py")
 
-mcp_manager = MCPSessionManager()
+                server_params = StdioServerParameters(
+                    command=python_path,
+                    args=[mcp_server_path],
+                    env=None
+                )
+
+                # Use the context managers in this task scope
+                async with stdio_client(server_params) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as session:
+                        await session.initialize()
+                        print("🟢 MCP Server Connected & Initialized!")
+
+                        # Inner loop: process requests while connected
+                        while self.running:
+                            # Wait for a request
+                            try:
+                                name, args, future = await self.queue.get()
+                            except asyncio.CancelledError:
+                                raise # allow outer loop to handle cancellation
+
+                            try:
+                                # Execute tool call
+                                result = await session.call_tool(name, args)
+
+                                # Parse result
+                                if result.content and len(result.content) > 0:
+                                    text_content = result.content[0].text
+                                    try:
+                                        parsed = json.loads(text_content)
+                                        future.set_result(parsed)
+                                    except json.JSONDecodeError as je:
+                                        print(f"🔴 JSON Decode Error: {je}. Content: {text_content}")
+                                        future.set_result({"error": f"Invalid JSON response: {text_content}"})
+                                else:
+                                    future.set_result({"error": "No content returned from tool"})
+
+                            except Exception as e:
+                                print(f"🔴 MCP Tool Execution Error: {e}")
+                                # If the session is broken (e.g. pipe error), we should reconnect.
+                                # Setting the exception on the future allows the caller to know.
+                                # But we also break the inner loop to force a reconnection.
+                                future.set_result({"error": str(e)})
+
+                                # If it's a connection-level error, we break to reconnect
+                                # Assuming generic exceptions might be fatal to the session
+                                # (e.g. stream closed)
+                                break
+
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                print(f"🔴 MCP Worker Connection Error: {e}")
+                # Wait a bit before retrying connection
+                await asyncio.sleep(1)
+
+mcp_worker = MCPWorker()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
-    await mcp_manager.connect()
+    await mcp_worker.start()
     yield
     # Shutdown
-    await mcp_manager.close()
+    await mcp_worker.stop()
 
 app = FastAPI(lifespan=lifespan)
 
@@ -130,7 +181,9 @@ app.add_middleware(
 # API Endpoints
 @app.get("/api/customers", response_model=List[Customer])
 async def get_customers():
-    df = pd.read_csv('test_data.csv')
+    # Prefer the main dataset if available, fallback to test data
+    csv_file = 'Bank Customer Churn Prediction.csv' if os.path.exists('Bank Customer Churn Prediction.csv') else 'test_data.csv'
+    df = pd.read_csv(csv_file)
     customers = []
     for _, row in df.iterrows():
         customers.append(Customer(
@@ -147,21 +200,21 @@ async def get_customers():
             credit_card=int(row['credit_card']),
             active_member=int(row['active_member']),
             estimated_salary=float(row['estimated_salary']),
-            churn=int(row['churn']) if 'churn' in row else None
+            churn=int(row['churn']) if 'churn' in row and pd.notna(row['churn']) else None
         ))
     return customers
 
 @app.post("/api/predict")
 async def predict_churn(request: PredictionRequest):
-    return await mcp_manager.call_tool("predict_churn", request.dict())
+    return await mcp_worker.call_tool("predict_churn", request.model_dump())
 
 @app.post("/api/generate-message")
 async def generate_message(request: MessageRequest):
-    return await mcp_manager.call_tool("generate_retention_message", request.dict())
+    return await mcp_worker.call_tool("generate_retention_message", request.model_dump())
 
 @app.post("/api/send-email")
 async def send_email(request: EmailRequest):
-    return await mcp_manager.call_tool("send_email", request.dict())
+    return await mcp_worker.call_tool("send_email", request.model_dump())
 
 class DashboardMetrics(BaseModel):
     total_customers: int
@@ -221,7 +274,7 @@ async def batch_predict(request: BatchPredictionRequest):
         if cid in customer_map:
             c = customer_map[cid]
             # Call prediction tool for each (in parallel would be better for prod)
-            pred = await mcp_manager.call_tool("predict_churn", {
+            pred = await mcp_worker.call_tool("predict_churn", {
                 "customer_id": c.customer_id,
                 "credit_score": c.credit_score,
                 "country": c.country,
@@ -273,7 +326,7 @@ async def upload_csv(file: UploadFile = File(...)):
                 credit_card=int(row['credit_card']),
                 active_member=int(row['active_member']),
                 estimated_salary=float(row['estimated_salary']),
-                churn=int(row['churn']) if 'churn' in row else None
+                churn=int(row['churn']) if 'churn' in row and pd.notna(row['churn']) else None
             ))
         
         return {"customers": customers, "count": len(customers)}
@@ -291,7 +344,7 @@ async def batch_generate_messages(request: BatchMessageRequest):
     for customer_data in request.customers:
         try:
             # Generate message for each customer
-            result = await mcp_manager.call_tool("generate_retention_message", {
+            result = await mcp_worker.call_tool("generate_retention_message", {
                 "customer_id": customer_data["customer_id"],
                 "churn_probability": customer_data["churn_probability"],
                 "customer_profile": {
@@ -330,7 +383,7 @@ async def bulk_send_emails(request: BulkEmailRequest):
     
     for email_data in request.emails:
         try:
-            result = await mcp_manager.call_tool("send_email", {
+            result = await mcp_worker.call_tool("send_email", {
                 "customer_id": email_data["customer_id"],
                 "recipient_email": email_data["email"],
                 "subject": email_data.get("subject", "Important: Your Banking Relationship"),
@@ -362,7 +415,7 @@ class DashboardInsightsRequest(BaseModel):
 @app.post("/api/generate-dashboard-insights")
 async def generate_dashboard_insights(request: DashboardInsightsRequest):
     """Generate AI insights for dashboard"""
-    return await mcp_manager.call_tool("generate_dashboard_insights", request.dict())
+    return await mcp_worker.call_tool("generate_dashboard_insights", request.model_dump())
 
 # Serve Frontend (after build)
 frontend_dist = Path(__file__).parent / "frontend/dist"

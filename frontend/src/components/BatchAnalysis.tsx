@@ -100,7 +100,7 @@ export function BatchAnalysis({ customers: propsCustomers, onCustomersUpdate }: 
     const handleSelectAll = (checked: boolean) => {
         setCustomers(customers.map(c => ({
             ...c,
-            selected: c.churn_probability !== undefined ? checked : false
+            selected: checked
         })));
     };
 
