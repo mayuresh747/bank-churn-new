@@ -1,0 +1,189 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+import type { DashboardMetrics, Customer } from '../api';
+import { Users, AlertTriangle, DollarSign, Activity, Globe } from 'lucide-react';
+import { motion } from 'framer-motion';
+
+export function Dashboard({ customers }: { customers?: Customer[] }) {
+    const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [aiInsights, setAiInsights] = useState<string | null>(null);
+    const [insightsLoading, setInsightsLoading] = useState(false);
+
+    useEffect(() => {
+        const fetchMetrics = async () => {
+            try {
+                // If we have customers from batch analysis, calculate metrics locally
+                if (customers && customers.length > 0) {
+                    const analyzedCustomers = customers.filter((c: any) => c.churn_probability !== undefined);
+
+                    if (analyzedCustomers.length > 0) {
+                        const total = analyzedCustomers.length;
+                        const highRisk = analyzedCustomers.filter((c: any) => c.churn_probability > 0.5);
+                        const highRiskCount = highRisk.length;
+                        const revenueAtRisk = highRisk.reduce((sum, c) => sum + c.balance, 0);
+                        const totalRisk = analyzedCustomers.reduce((sum, c: any) => sum + c.churn_probability, 0);
+
+                        const countryCount: Record<string, number> = {};
+                        highRisk.forEach(c => {
+                            countryCount[c.country] = (countryCount[c.country] || 0) + 1;
+                        });
+
+                        // Find top risk country
+                        let topCountry = "Unknown";
+                        let maxCount = 0;
+                        Object.entries(countryCount).forEach(([country, count]) => {
+                            if (count > maxCount) {
+                                maxCount = count;
+                                topCountry = country;
+                            }
+                        });
+
+                        const localMetrics = {
+                            total_customers: total,
+                            average_churn_risk: totalRisk / total,
+                            high_risk_count: highRiskCount,
+                            revenue_at_risk: revenueAtRisk,
+                            churn_by_country: countryCount
+                        };
+
+                        setMetrics(localMetrics);
+                        setLoading(false);
+
+                        // Generate AI Insights
+                        setInsightsLoading(true);
+                        try {
+                            const insights = await api.generateDashboardInsights({
+                                total_customers: localMetrics.total_customers,
+                                average_risk: localMetrics.average_churn_risk,
+                                high_risk_count: localMetrics.high_risk_count,
+                                revenue_at_risk: localMetrics.revenue_at_risk,
+                                top_risk_country: topCountry
+                            });
+                            setAiInsights(insights);
+                        } catch (error) {
+                            console.error("Failed to generate insights", error);
+                        } finally {
+                            setInsightsLoading(false);
+                        }
+                        return;
+                    }
+                }
+
+                // Fallback to API if no local data
+                const data = await api.getDashboardMetrics();
+                setMetrics(data);
+            } catch (error) {
+                console.error(error);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchMetrics();
+    }, [customers]);
+
+    if (loading) {
+        return <div className="flex justify-center p-12"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500" /></div>;
+    }
+
+    if (!metrics) return <div>Error loading dashboard</div>;
+
+    return (
+        <div className="space-y-6">
+            <h2 className="text-2xl font-bold text-white mb-6">Executive Dashboard</h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <DashboardCard
+                    title="Total Analyzed"
+                    value={metrics.total_customers}
+                    icon={<Users className="text-blue-400" />}
+                />
+                <DashboardCard
+                    title="Avg Churn Risk"
+                    value={`${(metrics.average_churn_risk * 100).toFixed(1)}%`}
+                    icon={<Activity className="text-purple-400" />}
+                />
+                <DashboardCard
+                    title="High Risk Customers"
+                    value={metrics.high_risk_count}
+                    icon={<AlertTriangle className="text-red-400" />}
+                    alert={metrics.high_risk_count > 0}
+                />
+                <DashboardCard
+                    title="Revenue at Risk"
+                    value={`$${metrics.revenue_at_risk.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
+                    icon={<DollarSign className="text-green-400" />}
+                />
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="glass-panel rounded-2xl p-6">
+                    <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                        <Globe size={18} className="text-blue-400" />
+                        Churn Risk by Country
+                    </h3>
+                    <div className="space-y-4">
+                        {Object.keys(metrics.churn_by_country).length === 0 ? (
+                            <div className="text-slate-500 text-center py-8">No high risk customers found</div>
+                        ) : (
+                            Object.entries(metrics.churn_by_country).map(([country, count]) => (
+                                <div key={country} className="space-y-2">
+                                    <div className="flex justify-between text-sm">
+                                        <span>{country}</span>
+                                        <span className="text-slate-400">{count} High Risk</span>
+                                    </div>
+                                    <div className="h-2 bg-white/5 rounded-full overflow-hidden">
+                                        <motion.div
+                                            initial={{ width: 0 }}
+                                            animate={{ width: `${(count / metrics.high_risk_count) * 100}%` }}
+                                            className="h-full bg-gradient-to-r from-blue-500 to-purple-500"
+                                        />
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
+
+                <div className="glass-panel rounded-2xl p-6">
+                    <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                        <Activity size={18} className="text-purple-400" />
+                        AI Strategic Insights
+                    </h3>
+
+                    {insightsLoading ? (
+                        <div className="flex flex-col items-center justify-center h-40 space-y-3">
+                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-500" />
+                            <span className="text-slate-400 text-sm">Analyzing portfolio metrics...</span>
+                        </div>
+                    ) : aiInsights ? (
+                        <div
+                            className="prose prose-invert prose-sm max-w-none text-slate-300"
+                            dangerouslySetInnerHTML={{ __html: aiInsights }}
+                        />
+                    ) : (
+                        <div className="text-slate-500 text-center py-8">
+                            {metrics.total_customers > 0
+                                ? "Unable to generate insights. Check Azure OpenAI configuration."
+                                : "Run Batch Analysis to generate insights."}
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function DashboardCard({ title, value, icon, alert = false }: { title: string, value: string | number, icon: any, alert?: boolean }) {
+    return (
+        <div className={`glass-panel rounded-2xl p-6 ${alert ? 'border-red-500/30 bg-red-500/5' : ''}`}>
+            <div className="flex justify-between items-start mb-4">
+                <div className="p-2 bg-white/5 rounded-lg">{icon}</div>
+                {alert && <span className="px-2 py-1 bg-red-500/20 text-red-400 text-xs rounded-full">Action Needed</span>}
+            </div>
+            <div className="text-slate-400 text-sm mb-1">{title}</div>
+            <div className="text-3xl font-bold text-white">{value}</div>
+        </div>
+    );
+}

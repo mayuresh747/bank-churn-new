@@ -1,0 +1,51 @@
+customer_id,customer_name,email,credit_score,country,gender,age,tenure,balance,products_number,credit_card,active_member,estimated_salary
+15000000,Suzanne Sutton,mayuresh33@live.com,390,Spain,Female,25,2,17065.45,2,1,1,36615.97
+15000001,Claudia Ware,claudia.ware@example.com,661,Spain,Male,69,0,180653.95,1,1,1,67439.66
+15000002,Heather Andrade,heather.andrade@example.com,512,France,Female,35,3,37300.57,3,0,1,31788.42
+15000003,Debbie Meyers,debbie.meyers@example.com,834,Germany,Male,19,1,160444.21,2,0,1,69583.55
+15000004,Joseph Boyd,joseph.boyd@example.com,829,France,Female,35,0,27682.99,2,1,1,143896.35
+15000005,Jennifer Cruz,jennifer.cruz@example.com,520,Germany,Female,64,6,168170.56,3,1,0,31900.02
+15000006,Dr. Caleb Murphy,dr..caleb.murphy@example.com,466,France,Female,46,6,62939.6,3,1,1,91129.95
+15000007,Tricia Kelly,tricia.kelly@example.com,792,Germany,Female,75,10,79818.09,4,1,0,111076.25
+15000008,Amanda Burton,amanda.burton@example.com,356,France,Female,53,10,18028.97,4,1,1,72862.26
+15000009,Michael Collins,michael.collins@example.com,365,Germany,Female,54,9,71397.28,2,0,1,124760.65
+15000010,Anna Wade,anna.wade@example.com,760,Germany,Male,50,1,145936.98,1,1,1,89479.79
+15000011,Bryan Alvarez,bryan.alvarez@example.com,701,France,Female,65,7,37563.1,4,1,1,38040.94
+15000012,Matthew Moore,matthew.moore@example.com,810,France,Female,55,9,180466.21,1,0,1,21197.07
+15000013,Jeffrey Holland,jeffrey.holland@example.com,850,Germany,Male,69,10,90661.96,3,0,1,43525.22
+15000014,Natalie Grant,natalie.grant@example.com,790,France,Male,21,4,196414.53,3,1,1,34883.53
+15000015,Nathan Powers,nathan.powers@example.com,508,France,Female,30,3,66954.36,3,1,0,121341.35
+15000016,Haley Webb,haley.webb@example.com,462,France,Female,69,6,31740.75,1,0,0,133852.78
+15000017,Thomas Powers,thomas.powers@example.com,567,Spain,Male,57,7,141589.69,3,1,0,63595.19
+15000018,Christian Peters,christian.peters@example.com,453,Spain,Female,54,0,65924.29,2,1,1,20125.49
+15000019,Brenda Terry,brenda.terry@example.com,588,Germany,Male,54,0,96384.0,2,1,1,69609.23
+15000020,Robyn Maldonado DVM,robyn.maldonado.dvm@example.com,665,Spain,Female,38,7,90543.23,4,0,0,86506.65
+15000021,Ann Berg,ann.berg@example.com,568,Spain,Female,27,0,6663.68,4,1,0,140152.08
+15000022,William Smith,william.smith@example.com,644,Germany,Female,78,1,63486.9,3,1,1,36051.64
+15000023,Gabriel Shaw,gabriel.shaw@example.com,694,Spain,Male,47,4,71403.32,3,1,0,146596.28
+15000024,Bryan Miller,bryan.miller@example.com,832,Spain,Female,46,1,42695.08,2,1,1,123738.26
+15000025,Colleen Lee,colleen.lee@example.com,434,Spain,Female,70,9,9298.06,2,1,1,83492.24
+15000026,Ashley Mcpherson,ashley.mcpherson@example.com,554,Spain,Female,29,7,195449.71,4,0,1,141034.43
+15000027,Mr. Michael Austin,mr..michael.austin@example.com,832,France,Female,48,2,82057.36,3,0,1,149829.04
+15000028,Joseph Williams,joseph.williams@example.com,426,Germany,Female,19,8,156384.53,2,1,0,115634.02
+15000029,Joshua Hernandez,joshua.hernandez@example.com,803,Spain,Male,29,5,156360.49,2,1,0,68561.91
+15000030,Paul Crane,paul.crane@example.com,450,Spain,Female,67,2,2637.92,1,1,1,62716.39
+15000031,Gary Hall,gary.hall@example.com,577,France,Female,37,8,25751.23,1,1,1,35191.32
+15000032,Christopher Harrison,christopher.harrison@example.com,405,France,Male,27,9,51319.74,4,1,0,25858.11
+15000033,Jessica Ballard,jessica.ballard@example.com,609,Germany,Male,22,5,141395.34,3,0,0,60191.31
+15000034,Andrew Griffith,andrew.griffith@example.com,756,Spain,Female,73,8,39140.6,1,1,1,117117.5
+15000035,Brandi Wallace,brandi.wallace@example.com,451,France,Female,40,1,174422.8,2,0,1,30305.57
+15000036,Ricky Smith,ricky.smith@example.com,625,Spain,Male,70,1,152960.58,3,0,0,41622.74
+15000037,Elizabeth Chavez,elizabeth.chavez@example.com,362,Germany,Female,54,2,91496.99,2,0,1,37491.3
+15000038,Ann Torres,ann.torres@example.com,435,France,Female,44,0,9627.85,1,0,0,23893.23
+15000039,Michael Johnson,michael.johnson@example.com,615,France,Female,36,1,148605.35,2,1,0,66996.83
+15000040,Andrew Reyes,andrew.reyes@example.com,735,France,Female,21,5,143674.81,4,1,1,121413.43
+15000041,Jesse Cooper,jesse.cooper@example.com,828,Spain,Male,43,1,72163.07,4,0,0,124435.82
+15000042,Bobby Shelton,bobby.shelton@example.com,610,Germany,Male,55,6,19911.96,1,0,0,123321.45
+15000043,Edward Scott,edward.scott@example.com,807,France,Female,54,8,107580.97,4,0,0,104550.75
+15000044,Michael Duke,michael.duke@example.com,569,Spain,Male,33,4,155983.93,4,1,1,52137.91
+15000045,Jennifer Mckee,jennifer.mckee@example.com,772,Germany,Male,70,10,71415.02,2,1,0,79038.69
+15000046,Brett Hood,brett.hood@example.com,704,France,Male,31,10,119495.62,2,1,1,79085.58
+15000047,Michael Hart,michael.hart@example.com,618,France,Female,65,5,54379.93,2,1,1,52879.63
+15000048,John Robinson,john.robinson@example.com,643,France,Male,46,3,100920.73,1,0,1,38223.39
+15000049,Lisa Richards,lisa.richards@example.com,462,France,Male,20,10,260.73,1,1,1,20435.87

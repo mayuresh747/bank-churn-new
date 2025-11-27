@@ -134,6 +134,8 @@ async def list_tools() -> list[Tool]:
                         "description": "Customer data for personalization",
                         "properties": {
                             "age": {"type": "integer"},
+                            "country": {"type": "string", "description": "Customer country"},
+                            "gender": {"type": "string"},
                             "tenure": {"type": "integer"},
                             "balance": {"type": "number"},
                             "num_products": {"type": "integer"},
@@ -393,54 +395,41 @@ async def predict_churn_tool(args: dict) -> list[TextContent]:
                 print(f"ℹ️ Check Azure ML Studio logs for details", file=sys.stderr)
                 print(f"ℹ️ See AZURE_ML_TROUBLESHOOTING.md for help", file=sys.stderr)
             
-            # RETURN THE ACTUAL ERROR INSTEAD OF DEMO MODE
-            error_result = {
+            # Calculate simple risk score based on customer features
+            risk_score = 0
+            
+            # Low tenure = higher risk
+            if args["tenure"] < 6:
+                risk_score += 0.3
+            elif args["tenure"] < 12:
+                risk_score += 0.2
+            
+            # Few products = higher risk
+            if args["num_products"] == 1:
+                risk_score += 0.25
+            
+            # Low balance = higher risk
+            if args["balance"] < 5000:
+                risk_score += 0.2
+            
+            # Inactive = higher risk
+            if args["is_active"] == 0:
+                risk_score += 0.25
+            
+            churn_prob = min(risk_score, 0.99)
+            
+            result = {
                 "customer_id": customer_id,
-                "error": str(ml_error),
-                "message": "Azure ML request failed - no demo fallback",
-                "debug_info": "Check logs for payload details"
+                "churn_probability": round(churn_prob, 4),
+                "risk_level": "High" if churn_prob > 0.7 else "Medium" if churn_prob > 0.4 else "Low",
+                "mode": "demo (Azure ML unavailable)",
+                "ml_error": str(ml_error)
             }
             
             return [TextContent(
                 type="text",
-                text=json.dumps(error_result, indent=2)
+                text=json.dumps(result, indent=2)
             )]
-            
-            # # Calculate simple risk score based on customer features
-            # risk_score = 0
-            
-            # # Low tenure = higher risk
-            # if args["tenure"] < 6:
-            #     risk_score += 0.3
-            # elif args["tenure"] < 12:
-            #     risk_score += 0.2
-            
-            # # Few products = higher risk
-            # if args["num_products"] == 1:
-            #     risk_score += 0.25
-            
-            # # Low balance = higher risk
-            # if args["balance"] < 5000:
-            #     risk_score += 0.2
-            
-            # # Inactive = higher risk
-            # if args["is_active"] == 0:
-            #     risk_score += 0.25
-            
-            # churn_prob = min(risk_score, 0.99)
-            
-            # result = {
-            #     "customer_id": customer_id,
-            #     "churn_probability": round(churn_prob, 4),
-            #     "risk_level": "High" if churn_prob > 0.7 else "Medium" if churn_prob > 0.4 else "Low",
-            #     "mode": "demo (Azure ML unavailable)",
-            #     "ml_error": str(ml_error)
-            # }
-            
-            # return [TextContent(
-            #     type="text",
-            #     text=json.dumps(result, indent=2)
-            # )]
         
     except Exception as e:
         # Unexpected error in argument processing
@@ -470,15 +459,33 @@ async def generate_message_tool(args: dict) -> list[TextContent]:
         churn_prob = args["churn_probability"]
         profile = args["customer_profile"]
         
+        # Extract customer details
+        customer_name = profile.get('customer_name', f'Customer {customer_id}')
+        country = profile.get('country', 'Unknown')
+        
+        # Country-specific greetings
+        greetings = {
+            'France': 'Bonjour',
+            'Spain': 'Hola',
+            'Germany': 'Guten Tag'
+        }
+        greeting = greetings.get(country, 'Hello')
+        
+        # Bank details
+        bank_name = "ABC Bank"
+        manager_name = "Mayuresh"
+        manager_title = "Assistant Manager"
+        contact_phone = "+1 123456789"
+        
         # Check if we're in demo mode
         if not OPENAI_ENDPOINT or OPENAI_ENDPOINT == "YOUR_OPENAI_ENDPOINT":
             # Demo mode: Return template message
             risk_level = "high" if churn_prob > 0.7 else "medium" if churn_prob > 0.4 else "low"
             
             messages = {
-                "high": f"""Dear Valued Customer {customer_id},
+                "high": f"""{greeting} {customer_name},
 
-We've noticed you've been with us for {profile['tenure']} months, and we truly value your loyalty. 
+We've noticed you've been with {bank_name} for {profile['tenure']} months, and we truly value your loyalty. 
 
 As one of our premium customers with ${profile['balance']:,.2f} in your account, we want to ensure you're getting the most from your banking relationship.
 
@@ -490,10 +497,13 @@ We'd love to discuss exclusive benefits that might interest you, including:
 Can we schedule a brief call this week? Your satisfaction is our top priority.
 
 Best regards,
-Your Banking Team""",
-                "medium": f"""Hello {customer_id},
+{manager_name}
+{manager_title}
+{bank_name}
+Contact: {contact_phone}""",
+                "medium": f"""{greeting} {customer_name},
 
-Thank you for banking with us for the past {profile['tenure']} months! 
+Thank you for banking with {bank_name} for the past {profile['tenure']} months! 
 
 We're constantly improving our services and would love your feedback. As a customer with {profile['num_products']} product(s), we think you might benefit from our new offerings designed specifically for customers like you.
 
@@ -502,17 +512,23 @@ Would you be interested in a quick 10-minute consultation to explore how we can 
 Looking forward to hearing from you!
 
 Warm regards,
-Customer Success Team""",
-                "low": f"""Hi {customer_id},
+{manager_name}
+{manager_title}
+{bank_name}
+Contact: {contact_phone}""",
+                "low": f"""{greeting} {customer_name},
 
-We hope you're enjoying your banking experience with us!
+We hope you're enjoying your banking experience with {bank_name}!
 
 As a thank you for your continued trust over {profile['tenure']} months, we wanted to share some exciting updates about new features that might interest you.
 
 Feel free to reach out if you'd like to learn more or have any questions.
 
-Best,
-Your Bank"""
+Best regards,
+{manager_name}
+{manager_title}
+{bank_name}
+Contact: {contact_phone}"""
             }
             
             result = {
@@ -530,32 +546,73 @@ Your Bank"""
         # Production mode: Call Azure OpenAI
         risk_level = "high" if churn_prob > 0.7 else "medium" if churn_prob > 0.4 else "low"
         
-        prompt = f"""You are a empathetic bank customer retention specialist. 
+        # Extract profile details with defaults
+        gender = profile.get('gender', 'Unknown')
+        age = profile.get('age', 30)
+        
+        # Country-specific greeting
+        greetings_map = {
+            'France': 'Bonjour',
+            'Spain': 'Hola',
+            'Germany': 'Guten Tag'
+        }
+        greeting = greetings_map.get(country, 'Hello')
+        
+        # Cultural and Demographical Context
+        tone_instruction = "professional and courteous"
+        if country == "Germany":
+            tone_instruction = "formal, precise, and respectful (use 'Sie' form implicitly)"
+        elif country == "Spain":
+            tone_instruction = "warm, friendly, and relational"
+        elif country == "France":
+            tone_instruction = "polite, sophisticated, and respectful"
+            
+        # Age adjustments
+        if age < 30:
+            tone_instruction += ". Use modern, concise language suitable for a young professional."
+        elif age > 60:
+            tone_instruction += ". Use reassuring, clear, and traditional language."
+            
+        prompt = f"""You are a senior bank customer retention specialist at ABC Bank.
+        
+Target Audience Profile:
+- Customer Name: {customer_name}
+- Location: {country}
+- Age: {age}
+- Gender: {gender}
+- Tenure: {profile['tenure']} months
+- Balance: ${profile['balance']:,.2f}
+- Products: {profile['num_products']}
+- Has Credit Card: {'Yes' if profile.get('has_credit_card', 0) == 1 else 'No'}
 
-Generate a personalized retention message for a customer with these details:
-- Customer ID: {customer_id}
-- Churn Risk: {risk_level.upper()} ({churn_prob:.1%})
-- Account tenure: {profile['tenure']} months
-- Account balance: ${profile['balance']:,.2f}
-- Number of products: {profile['num_products']}
-- Estimated salary: ${profile.get('salary', 50000):,.2f}
+Task: Write a personalized retention email for this customer who is at {risk_level.upper()} risk of leaving ({churn_prob:.1%}).
 
-Guidelines:
-- Be warm and empathetic
-- Acknowledge their loyalty
-- Offer specific value based on their profile
-- Include clear call-to-action
-- Keep it professional but friendly
-- 150-250 words
+Tone Guidelines:
+- Start with country-specific greeting: "{greeting}"
+- {tone_instruction}
+- Be empathetic but solution-oriented.
 
-Generate the retention message:"""
+Content Requirements:
+1. Use the customer's name ({customer_name}) in the greeting
+2. Start with the appropriate greeting for {country}: "{greeting}"
+3. Acknowledge their specific relationship length ({profile['tenure']} months)
+4. Reference their value to the bank (mentioning their premium status if balance > 50k)
+5. Propose a concrete next step relevant to their demographic
+6. Do NOT mention the "churn risk" or "leaving" directly to the customer. Frame it as a "Relationship Review" or "Exclusive Offer"
+7. Sign off as:
+   Mayuresh
+   Assistant Manager
+   ABC Bank
+   Contact: +1 123456789
+
+Generate the email body only (no subject line needed)."""
 
         payload = {
             "messages": [
-                {"role": "system", "content": "You are a professional bank customer retention specialist."},
+                {"role": "system", "content": "You are an expert banking communication strategist."},
                 {"role": "user", "content": prompt}
             ],
-            "max_tokens": 400,
+            "max_tokens": 500,
             "temperature": 0.7
         }
         
@@ -580,7 +637,12 @@ Generate the retention message:"""
             "customer_id": customer_id,
             "message": message,
             "risk_level": risk_level,
-            "mode": "production"
+            "mode": "production",
+            "personalization": {
+                "country": country,
+                "segment": "Young Professional" if age < 30 else "Senior" if age > 60 else "General",
+                "tone": tone_instruction
+            }
         }
         
         return [TextContent(
