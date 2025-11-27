@@ -136,7 +136,7 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
                                     <div className="h-2 bg-white/5 rounded-full overflow-hidden">
                                         <motion.div
                                             initial={{ width: 0 }}
-                                            animate={{ width: `${(count / metrics.high_risk_count) * 100}%` }}
+                                            animate={{ width: `${metrics.high_risk_count > 0 ? (count / metrics.high_risk_count) * 100 : 0}%` }}
                                             className="h-full bg-gradient-to-r from-blue-500 to-purple-500"
                                         />
                                     </div>
