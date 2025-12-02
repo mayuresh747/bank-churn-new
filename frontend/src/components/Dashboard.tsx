@@ -83,6 +83,38 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
         fetchMetrics();
     }, [customers]);
 
+    const handleRefreshInsights = async () => {
+        if (!metrics) return;
+
+        setInsightsLoading(true);
+        try {
+            // Find top risk country
+            const countryCount = metrics.churn_by_country;
+            let topCountry = "Unknown";
+            let maxCount = 0;
+            Object.entries(countryCount).forEach(([country, count]) => {
+                if (count > maxCount) {
+                    maxCount = count;
+                    topCountry = country;
+                }
+            });
+
+            const insights = await api.generateDashboardInsights({
+                total_customers: metrics.total_customers,
+                average_risk: metrics.average_churn_risk,
+                high_risk_count: metrics.high_risk_count,
+                revenue_at_risk: metrics.revenue_at_risk,
+                top_risk_country: topCountry
+            });
+            setAiInsights(insights);
+        } catch (error) {
+            console.error("Failed to generate insights", error);
+            setAiInsights(null);
+        } finally {
+            setInsightsLoading(false);
+        }
+    };
+
     if (loading) {
         return <div className="flex justify-center p-12"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500" /></div>;
     }
@@ -147,10 +179,20 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
                 </div>
 
                 <div className="glass-panel rounded-2xl p-6">
-                    <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                        <Activity size={18} className="text-purple-400" />
-                        AI Strategic Insights
-                    </h3>
+                    <div className="flex items-center justify-between mb-4">
+                        <h3 className="text-lg font-semibold flex items-center gap-2">
+                            <Activity size={18} className="text-purple-400" />
+                            AI Strategic Insights
+                        </h3>
+                        <button
+                            onClick={handleRefreshInsights}
+                            disabled={insightsLoading || !metrics || metrics.total_customers === 0}
+                            className="flex items-center gap-2 px-3 py-1.5 bg-purple-600 hover:bg-purple-500 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <Activity size={14} className={insightsLoading ? "animate-spin" : ""} />
+                            Refresh
+                        </button>
+                    </div>
 
                     {insightsLoading ? (
                         <div className="flex flex-col items-center justify-center h-40 space-y-3">

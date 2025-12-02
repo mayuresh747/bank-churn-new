@@ -1,0 +1,6 @@
+$schema: https://azuremlschemas.azureedge.net/latest/managedOnlineDeployment.schema.json
+name: azure-14nov-model-1
+endpoint_name: azure-14nov-ep
+model: azureml:azure-14nov-model:1
+instance_type: Standard_D2as_v4
+instance_count: 1

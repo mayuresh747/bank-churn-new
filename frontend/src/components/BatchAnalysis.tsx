@@ -307,7 +307,6 @@ export function BatchAnalysis({ customers: propsCustomers, onCustomersUpdate }: 
                                 <th className="p-4">Email</th>
                                 <th className="p-4">Country</th>
                                 <th className="p-4">Risk Level</th>
-                                <th className="p-4">Probability</th>
                                 <th className="p-4">Message</th>
                                 <th className="p-4">Actions</th>
                             </tr>
@@ -315,7 +314,7 @@ export function BatchAnalysis({ customers: propsCustomers, onCustomersUpdate }: 
                         <tbody className="divide-y divide-white/5">
                             {customers.length === 0 ? (
                                 <tr>
-                                    <td colSpan={8} className="p-8 text-center text-slate-500">
+                                    <td colSpan={7} className="p-8 text-center text-slate-500">
                                         Upload a CSV file to begin batch analysis
                                     </td>
                                 </tr>
@@ -346,12 +345,6 @@ export function BatchAnalysis({ customers: propsCustomers, onCustomersUpdate }: 
                                             ) : (
                                                 <span className="text-slate-500 text-sm">Pending</span>
                                             )}
-                                        </td>
-                                        <td className="p-4 text-sm">
-                                            {c.churn_probability !== undefined ?
-                                                `${(c.churn_probability * 100).toFixed(1)}%` :
-                                                '-'
-                                            }
                                         </td>
                                         <td className="p-4">
                                             {c.message_generated ? (

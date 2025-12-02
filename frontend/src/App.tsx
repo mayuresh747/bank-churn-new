@@ -107,12 +107,6 @@ function App() {
           {/* Navigation Tabs */}
           <div className="flex bg-white/5 p-1 rounded-xl backdrop-blur-md border border-white/10">
             <NavButton
-              active={activeTab === 'dashboard'}
-              onClick={() => setActiveTab('dashboard')}
-              icon={<LayoutDashboard size={18} />}
-              label="Dashboard"
-            />
-            <NavButton
               active={activeTab === 'customers'}
               onClick={() => setActiveTab('customers')}
               icon={<Users size={18} />}
@@ -123,6 +117,12 @@ function App() {
               onClick={() => setActiveTab('batch')}
               icon={<Layers size={18} />}
               label="Batch Analysis"
+            />
+            <NavButton
+              active={activeTab === 'dashboard'}
+              onClick={() => setActiveTab('dashboard')}
+              icon={<LayoutDashboard size={18} />}
+              label="Dashboard"
             />
           </div>
         </header>
