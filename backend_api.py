@@ -250,7 +250,7 @@ async def get_dashboard_metrics():
         prob = min(risk_score, 0.99)
         
         total_risk += prob
-        if prob > 0.7:
+        if prob > 0.5:
             high_risk_count += 1
             revenue_at_risk += c.balance
             

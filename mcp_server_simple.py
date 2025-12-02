@@ -506,7 +506,7 @@ async def generate_message_tool(args: dict) -> list[TextContent]:
 
 We've noticed you've been with {bank_name} for {profile['tenure']} months, and we truly value your loyalty. 
 
-As one of our premium customers with ${profile['balance']:,.2f} in your account, we want to ensure you're getting the most from your banking relationship.
+As one of our premium customers, we want to ensure you're getting the most from your banking relationship.
 
 We'd love to discuss exclusive benefits that might interest you, including:
 - Preferential interest rates on savings
@@ -600,7 +600,6 @@ Target Audience Profile:
 - Age: {age}
 - Gender: {gender}
 - Tenure: {profile['tenure']} months
-- Balance: ${profile['balance']:,.2f}
 - Products: {profile['num_products']}
 - Has Credit Card: {'Yes' if profile.get('has_credit_card', 0) == 1 else 'No'}
 
@@ -615,7 +614,7 @@ Content Requirements:
 1. Use the customer's name ({customer_name}) in the greeting
 2. Start with the appropriate greeting for {country}: "{greeting}"
 3. Acknowledge their specific relationship length ({profile['tenure']} months)
-4. Reference their value to the bank (mentioning their premium status if balance > 50k)
+4. Reference their value to the bank (mentioning their premium status)
 5. Propose a concrete next step relevant to their demographic
 6. Do NOT mention the "churn risk" or "leaving" directly to the customer. Frame it as a "Relationship Review" or "Exclusive Offer"
 7. Sign off as:
@@ -984,22 +983,6 @@ async def schedule_callback_tool(args: dict) -> list[TextContent]:
 # MAIN SERVER
 # ============================================================================
 
-async def main():
-    """Run the MCP server"""
-    async with stdio_server() as (read_stream, write_stream):
-        await server.run(
-            read_stream,
-            write_stream,
-            server.create_initialization_options()
-        )
-
-
-if __name__ == "__main__":
-    # Start the MCP server - it will use stdout/stdin for JSON-RPC protocol
-    # Any debugging should go to stderr only
-    asyncio.run(main())
-
-
 async def generate_dashboard_insights_tool(args: dict) -> list[TextContent]:
     """
     Generate strategic insights for dashboard
@@ -1025,8 +1008,7 @@ async def generate_dashboard_insights_tool(args: dict) -> list[TextContent]:
             insights = f"""
             <h4 class="text-white font-medium mb-2">Portfolio Health Analysis</h4>
             <p class="mb-4">
-                Analysis of {total_customers} customers indicates a <strong>{risk_percent:.1f}% average churn probability</strong>.
-                Immediate attention is required for {high_risk_count} high-value accounts.
+                Analysis of {total_customers} customers indicates immediate attention is required for {high_risk_count} high-value accounts.
             </p>
 
             <h4 class="text-white font-medium mb-2">Key Risk Factors</h4>
@@ -1052,7 +1034,9 @@ async def generate_dashboard_insights_tool(args: dict) -> list[TextContent]:
 
 Metrics:
 - Total Analyzed: {total_customers}
-- Average Churn Risk: {avg_risk:.1%}
+- Total Analyzed: {total_customers}
+- High Risk Customers: {high_risk_count}
+- Revenue at Risk: ${revenue_at_risk:,.0f}
 - High Risk Customers: {high_risk_count}
 - Revenue at Risk: ${revenue_at_risk:,.0f}
 - Top Risk Region: {top_country}
@@ -1089,7 +1073,15 @@ Format Requirements:
 
         ai_response = response.json()
         insights = ai_response["choices"][0]["message"]["content"]
-
+        
+        # Strip markdown code blocks if present
+        if insights.startswith("```html"):
+            insights = insights.replace("```html", "", 1)
+        if insights.startswith("```"):
+            insights = insights.replace("```", "", 1)
+        if insights.endswith("```"):
+            insights = insights.replace("```", "", 1)
+            
         return [TextContent(
             type="text",
             text=json.dumps(insights)
@@ -1101,3 +1093,21 @@ Format Requirements:
             type="text",
             text=json.dumps(error_msg)
         )]
+
+async def main():
+    """Run the MCP server"""
+    async with stdio_server() as (read_stream, write_stream):
+        await server.run(
+            read_stream,
+            write_stream,
+            server.create_initialization_options()
+        )
+
+
+if __name__ == "__main__":
+    # Start the MCP server - it will use stdout/stdin for JSON-RPC protocol
+    # Any debugging should go to stderr only
+    asyncio.run(main())
+
+
+

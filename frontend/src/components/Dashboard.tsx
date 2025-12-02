@@ -26,7 +26,8 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
 
                         const countryCount: Record<string, number> = {};
                         highRisk.forEach(c => {
-                            countryCount[c.country] = (countryCount[c.country] || 0) + 1;
+                            const country = c.country || 'Unknown';
+                            countryCount[country] = (countryCount[country] || 0) + 1;
                         });
 
                         // Find top risk country
@@ -125,17 +126,13 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
         <div className="space-y-6">
             <h2 className="text-2xl font-bold text-white mb-6">Executive Dashboard</h2>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <DashboardCard
                     title="Total Analyzed"
                     value={metrics.total_customers}
                     icon={<Users className="text-blue-400" />}
                 />
-                <DashboardCard
-                    title="Avg Churn Risk"
-                    value={`${(metrics.average_churn_risk * 100).toFixed(1)}%`}
-                    icon={<Activity className="text-purple-400" />}
-                />
+
                 <DashboardCard
                     title="High Risk Customers"
                     value={metrics.high_risk_count}

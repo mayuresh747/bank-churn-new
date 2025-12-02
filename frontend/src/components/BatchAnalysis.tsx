@@ -208,6 +208,10 @@ export function BatchAnalysis({ customers: propsCustomers, onCustomersUpdate }: 
         a.click();
     };
 
+    const handleFutureFeature = (feature: string) => {
+        alert(`Future scope: ${feature} feature can be added by implementing the API endpoints.`);
+    };
+
     const selectedCount = customers.filter(c => c.selected).length;
     const analyzedCount = customers.filter(c => c.churn_probability !== undefined).length;
 
@@ -381,12 +385,29 @@ export function BatchAnalysis({ customers: propsCustomers, onCustomersUpdate }: 
                                         </td>
                                         <td className="p-4">
                                             {c.message && editingCustomerId !== c.customer_id && (
-                                                <button
-                                                    onClick={() => handleEditMessage(c.customer_id, c.message!)}
-                                                    className="flex items-center gap-1 px-2 py-1 bg-white/10 hover:bg-white/20 rounded text-xs"
-                                                >
-                                                    <Edit2 size={14} /> Edit
-                                                </button>
+                                                <div className="flex gap-2">
+                                                    <button
+                                                        onClick={() => handleEditMessage(c.customer_id, c.message!)}
+                                                        className="flex items-center gap-1 px-2 py-1 bg-white/10 hover:bg-white/20 rounded text-xs"
+                                                        title="Edit Message"
+                                                    >
+                                                        <Edit2 size={14} />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleFutureFeature('Send SMS')}
+                                                        className="flex items-center gap-1 px-2 py-1 bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 rounded text-xs"
+                                                        title="Send SMS"
+                                                    >
+                                                        SMS
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleFutureFeature('Schedule Meeting')}
+                                                        className="flex items-center gap-1 px-2 py-1 bg-purple-500/20 text-purple-400 hover:bg-purple-500/30 rounded text-xs"
+                                                        title="Schedule Meeting"
+                                                    >
+                                                        Meeting
+                                                    </button>
+                                                </div>
                                             )}
                                         </td>
                                     </tr>
