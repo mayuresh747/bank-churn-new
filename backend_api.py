@@ -122,33 +122,8 @@ class MCPWorker:
                             except asyncio.CancelledError:
                                 raise # allow outer loop to handle cancellation
 
-                            try:
-                                # Execute tool call
-                                result = await session.call_tool(name, args)
-
-                                # Parse result
-                                if result.content and len(result.content) > 0:
-                                    text_content = result.content[0].text
-                                    try:
-                                        parsed = json.loads(text_content)
-                                        future.set_result(parsed)
-                                    except json.JSONDecodeError as je:
-                                        print(f"🔴 JSON Decode Error: {je}. Content: {text_content}")
-                                        future.set_result({"error": f"Invalid JSON response: {text_content}"})
-                                else:
-                                    future.set_result({"error": "No content returned from tool"})
-
-                            except Exception as e:
-                                print(f"🔴 MCP Tool Execution Error: {e}")
-                                # If the session is broken (e.g. pipe error), we should reconnect.
-                                # Setting the exception on the future allows the caller to know.
-                                # But we also break the inner loop to force a reconnection.
-                                future.set_result({"error": str(e)})
-
-                                # If it's a connection-level error, we break to reconnect
-                                # Assuming generic exceptions might be fatal to the session
-                                # (e.g. stream closed)
-                                break
+                            # Process request in background to allow concurrency
+                            asyncio.create_task(self._handle_request(session, name, args, future))
 
             except asyncio.CancelledError:
                 break
@@ -156,6 +131,30 @@ class MCPWorker:
                 print(f"🔴 MCP Worker Connection Error: {e}")
                 # Wait a bit before retrying connection
                 await asyncio.sleep(1)
+
+    async def _handle_request(self, session, name, args, future):
+        try:
+            # Execute tool call
+            result = await session.call_tool(name, args)
+
+            # Parse result
+            if result.content and len(result.content) > 0:
+                text_content = result.content[0].text
+                try:
+                    parsed = json.loads(text_content)
+                    future.set_result(parsed)
+                except json.JSONDecodeError as je:
+                    print(f"🔴 JSON Decode Error: {je}. Content: {text_content}")
+                    future.set_result({"error": f"Invalid JSON response: {text_content}"})
+            else:
+                future.set_result({"error": "No content returned from tool"})
+
+        except Exception as e:
+            print(f"🔴 MCP Tool Execution Error: {e}")
+            if not future.done():
+                future.set_result({"error": str(e)})
+            # We don't break the loop here because one tool failure shouldn't kill the worker
+            # The connection robustness is handled by the outer loop if read/write fails
 
 mcp_worker = MCPWorker()
 

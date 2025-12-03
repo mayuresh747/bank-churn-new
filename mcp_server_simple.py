@@ -13,7 +13,7 @@ import os
 import json
 import asyncio
 from typing import Any, Optional
-import requests
+import httpx
 from dotenv import load_dotenv
 import logging
 
@@ -52,7 +52,7 @@ logging.basicConfig(
 server = Server("bank-churn-server")
 
 # Global session for connection reuse
-session = requests.Session()
+http_client = httpx.AsyncClient(timeout=30.0)
 
 # ============================================================================
 # TOOL 1: PREDICT CHURN (Calls Azure ML)
@@ -373,7 +373,7 @@ async def predict_churn_tool(args: dict) -> list[TextContent]:
                 "Authorization": f"Bearer {ML_API_KEY}"
             }
             
-            response = session.post(ML_ENDPOINT, json=payload, headers=headers, timeout=30)
+            response = await http_client.post(ML_ENDPOINT, json=payload, headers=headers)
             response.raise_for_status()
             
             ml_result = response.json()
@@ -640,11 +640,10 @@ Generate the email body only (no subject line needed)."""
         }
         
         # Use the OPENAI_ENDPOINT directly (it already contains the full URL)
-        response = session.post(
+        response = await http_client.post(
             OPENAI_ENDPOINT,  # Use the complete URL from .env
             json=payload,
-            headers=headers,
-            timeout=30
+            headers=headers
         )
         response.raise_for_status()
         
@@ -740,22 +739,25 @@ async def send_email_tool(args: dict) -> list[TextContent]:
             html_content=f"<p>{message.replace(chr(10), '<br>')}</p>"
         )
         
-        # Send email with SSL certificate handling
-        try:
-            # Try with certificate verification first
-            sg = SendGridAPIClient(sendgrid_api_key)
-            response = sg.send(email_message)
-        except Exception as ssl_error:
-            # If SSL error, try without verification (for corporate proxies)
-            import sys
-            print(f"⚠️ SSL Error encountered, retrying without verification: {ssl_error}", file=sys.stderr)
-            
-            # Disable SSL verification for SendGrid (workaround for corporate proxies)
-            import urllib3
-            urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-            
-            sg = SendGridAPIClient(sendgrid_api_key)
-            response = sg.send(email_message)
+        def send_email_sync():
+            # Send email with SSL certificate handling
+            try:
+                # Try with certificate verification first
+                sg = SendGridAPIClient(sendgrid_api_key)
+                return sg.send(email_message)
+            except Exception as ssl_error:
+                # If SSL error, try without verification (for corporate proxies)
+                import sys
+                print(f"⚠️ SSL Error encountered, retrying without verification: {ssl_error}", file=sys.stderr)
+
+                # Disable SSL verification for SendGrid (workaround for corporate proxies)
+                import urllib3
+                urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+                sg = SendGridAPIClient(sendgrid_api_key)
+                return sg.send(email_message)
+
+        response = await asyncio.to_thread(send_email_sync)
         
         result = {
             "customer_id": customer_id,
@@ -831,15 +833,18 @@ async def send_sms_tool(args: dict) -> list[TextContent]:
                 }, indent=2)
             )]
         
-        # Initialize Twilio client
-        client = Client(account_sid, auth_token)
-        
-        # Send SMS (limit to 160 characters)
-        sms = client.messages.create(
-            body=message[:160],
-            from_=from_number,
-            to=phone_number
-        )
+        def send_sms_sync():
+            # Initialize Twilio client
+            client = Client(account_sid, auth_token)
+
+            # Send SMS (limit to 160 characters)
+            return client.messages.create(
+                body=message[:160],
+                from_=from_number,
+                to=phone_number
+            )
+
+        sms = await asyncio.to_thread(send_sms_sync)
         
         result = {
             "customer_id": customer_id,
@@ -917,40 +922,43 @@ async def schedule_callback_tool(args: dict) -> list[TextContent]:
                 }, indent=2)
             )]
         
-        # Load Google Calendar credentials
-        creds = Credentials.from_authorized_user_file(
-            'token.json',
-            ['https://www.googleapis.com/auth/calendar']
-        )
+        def schedule_callback_sync():
+            # Load Google Calendar credentials
+            creds = Credentials.from_authorized_user_file(
+                'token.json',
+                ['https://www.googleapis.com/auth/calendar']
+            )
+
+            # Build Calendar service
+            service = build('calendar', 'v3', credentials=creds)
+
+            # Parse datetime
+            start_time = datetime.fromisoformat(callback_datetime)
+            end_time = start_time + timedelta(minutes=duration_minutes)
+
+            # Create event
+            event = {
+                'summary': f'Callback: {customer_name} ({customer_id})',
+                'description': f'Customer retention callback\n\n{notes}',
+                'start': {
+                    'dateTime': start_time.isoformat(),
+                    'timeZone': 'America/New_York',
+                },
+                'end': {
+                    'dateTime': end_time.isoformat(),
+                    'timeZone': 'America/New_York',
+                },
+                'reminders': {
+                    'useDefault': False,
+                    'overrides': [
+                        {'method': 'popup', 'minutes': 15},
+                    ],
+                },
+            }
+
+            return service.events().insert(calendarId='primary', body=event).execute()
         
-        # Build Calendar service
-        service = build('calendar', 'v3', credentials=creds)
-        
-        # Parse datetime
-        start_time = datetime.fromisoformat(callback_datetime)
-        end_time = start_time + timedelta(minutes=duration_minutes)
-        
-        # Create event
-        event = {
-            'summary': f'Callback: {customer_name} ({customer_id})',
-            'description': f'Customer retention callback\n\n{notes}',
-            'start': {
-                'dateTime': start_time.isoformat(),
-                'timeZone': 'America/New_York',
-            },
-            'end': {
-                'dateTime': end_time.isoformat(),
-                'timeZone': 'America/New_York',
-            },
-            'reminders': {
-                'useDefault': False,
-                'overrides': [
-                    {'method': 'popup', 'minutes': 15},
-                ],
-            },
-        }
-        
-        created_event = service.events().insert(calendarId='primary', body=event).execute()
+        created_event = await asyncio.to_thread(schedule_callback_sync)
         
         result = {
             "customer_id": customer_id,
@@ -1063,11 +1071,10 @@ Format Requirements:
             "api-key": OPENAI_API_KEY
         }
 
-        response = session.post(
+        response = await http_client.post(
             OPENAI_ENDPOINT,
             json=payload,
-            headers=headers,
-            timeout=30
+            headers=headers
         )
         response.raise_for_status()
 
