@@ -221,6 +221,7 @@ class DashboardMetrics(BaseModel):
     high_risk_count: int
     revenue_at_risk: float
     churn_by_country: Dict[str, int]
+    churn_by_age_group: Dict[str, int]
 
 class BatchPredictionRequest(BaseModel):
     customer_ids: List[str]
@@ -236,6 +237,7 @@ async def get_dashboard_metrics():
     total_risk = 0
     revenue_at_risk = 0.0
     churn_by_country = {}
+    churn_by_age_group = {}
     
     for c in customers:
         # Simulate a risk score for aggregation (since we don't store predictions yet)
@@ -253,6 +255,17 @@ async def get_dashboard_metrics():
             high_risk_count += 1
             revenue_at_risk += c.balance
             
+            # Age grouping logic for high risk customers
+            age_group = "Unknown"
+            if c.age < 25: age_group = "18-24"
+            elif c.age < 35: age_group = "25-34"
+            elif c.age < 45: age_group = "35-44"
+            elif c.age < 55: age_group = "45-54"
+            elif c.age < 65: age_group = "55-64"
+            else: age_group = "65+"
+
+            churn_by_age_group[age_group] = churn_by_age_group.get(age_group, 0) + 1
+
         churn_by_country[c.country] = churn_by_country.get(c.country, 0) + (1 if prob > 0.5 else 0)
 
     return DashboardMetrics(
@@ -260,7 +273,8 @@ async def get_dashboard_metrics():
         average_churn_risk=total_risk / total_customers if total_customers > 0 else 0,
         high_risk_count=high_risk_count,
         revenue_at_risk=revenue_at_risk,
-        churn_by_country=churn_by_country
+        churn_by_country=churn_by_country,
+        churn_by_age_group=churn_by_age_group
     )
 
 @app.post("/api/batch-predict")

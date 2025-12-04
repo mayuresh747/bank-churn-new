@@ -44,6 +44,7 @@ export interface DashboardMetrics {
     high_risk_count: number;
     revenue_at_risk: number;
     churn_by_country: Record<string, number>;
+    churn_by_age_group: Record<string, number>;
 }
 
 export const api = {

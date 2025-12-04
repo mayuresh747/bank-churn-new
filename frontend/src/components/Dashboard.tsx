@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { DashboardMetrics, Customer } from '../api';
-import { Users, AlertTriangle, DollarSign, Activity, Globe } from 'lucide-react';
+import { Users, AlertTriangle, DollarSign, Activity, Globe, UserPlus } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export function Dashboard({ customers }: { customers?: Customer[] }) {
@@ -25,9 +25,20 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
                         const totalRisk = analyzedCustomers.reduce((sum, c: any) => sum + c.churn_probability, 0);
 
                         const countryCount: Record<string, number> = {};
+                        const ageGroupCount: Record<string, number> = {};
+
                         highRisk.forEach(c => {
                             const country = c.country || 'Unknown';
                             countryCount[country] = (countryCount[country] || 0) + 1;
+
+                            let ageGroup = "Unknown";
+                            if (c.age < 25) ageGroup = "18-24";
+                            else if (c.age < 35) ageGroup = "25-34";
+                            else if (c.age < 45) ageGroup = "35-44";
+                            else if (c.age < 55) ageGroup = "45-54";
+                            else if (c.age < 65) ageGroup = "55-64";
+                            else ageGroup = "65+";
+                            ageGroupCount[ageGroup] = (ageGroupCount[ageGroup] || 0) + 1;
                         });
 
                         // Find top risk country
@@ -45,7 +56,8 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
                             average_churn_risk: totalRisk / total,
                             high_risk_count: highRiskCount,
                             revenue_at_risk: revenueAtRisk,
-                            churn_by_country: countryCount
+                            churn_by_country: countryCount,
+                            churn_by_age_group: ageGroupCount
                         };
 
                         setMetrics(localMetrics);
@@ -122,6 +134,12 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
 
     if (!metrics) return <div>Error loading dashboard</div>;
 
+    // Sort age groups to ensure consistent order
+    const sortedAgeGroups = Object.entries(metrics.churn_by_age_group || {}).sort((a, b) => {
+        const order = ["18-24", "25-34", "35-44", "45-54", "55-64", "65+", "Unknown"];
+        return order.indexOf(a[0]) - order.indexOf(b[0]);
+    });
+
     return (
         <div className="space-y-6">
             <h2 className="text-2xl font-bold text-white mb-6">Executive Dashboard</h2>
@@ -176,6 +194,34 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
                 </div>
 
                 <div className="glass-panel rounded-2xl p-6">
+                    <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                        <UserPlus size={18} className="text-orange-400" />
+                        Churn Risk by Age Group
+                    </h3>
+                    <div className="space-y-4">
+                        {sortedAgeGroups.length === 0 ? (
+                            <div className="text-slate-500 text-center py-8">No high risk customers found</div>
+                        ) : (
+                            sortedAgeGroups.map(([ageGroup, count]) => (
+                                <div key={ageGroup} className="space-y-2">
+                                    <div className="flex justify-between text-sm">
+                                        <span>{ageGroup}</span>
+                                        <span className="text-slate-400">{count} High Risk</span>
+                                    </div>
+                                    <div className="h-2 bg-white/5 rounded-full overflow-hidden">
+                                        <motion.div
+                                            initial={{ width: 0 }}
+                                            animate={{ width: `${metrics.high_risk_count > 0 ? (count / metrics.high_risk_count) * 100 : 0}%` }}
+                                            className="h-full bg-gradient-to-r from-orange-500 to-red-500"
+                                        />
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
+
+                <div className="glass-panel rounded-2xl p-6 lg:col-span-2">
                     <div className="flex items-center justify-between mb-4">
                         <h3 className="text-lg font-semibold flex items-center gap-2">
                             <Activity size={18} className="text-purple-400" />
