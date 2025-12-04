@@ -240,7 +240,17 @@ async def list_tools() -> list[Tool]:
                     "average_risk": {"type": "number"},
                     "high_risk_count": {"type": "integer"},
                     "revenue_at_risk": {"type": "number"},
-                    "top_risk_country": {"type": "string"}
+                    "top_risk_country": {"type": "string"},
+                    "churn_by_products": {
+                        "type": "object",
+                        "description": "Map of product count to high risk customers",
+                        "additionalProperties": {"type": "integer"}
+                    },
+                    "churn_by_credit_score": {
+                        "type": "object",
+                        "description": "Map of credit score band to high risk customers",
+                        "additionalProperties": {"type": "integer"}
+                    }
                 },
                 "required": ["total_customers", "average_risk", "high_risk_count", "revenue_at_risk", "top_risk_country"]
             }
@@ -1007,6 +1017,13 @@ async def generate_dashboard_insights_tool(args: dict) -> list[TextContent]:
         high_risk_count = args["high_risk_count"]
         revenue_at_risk = args["revenue_at_risk"]
         top_country = args["top_risk_country"]
+        churn_by_products = args.get("churn_by_products", {})
+        churn_by_credit_score = args.get("churn_by_credit_score", {})
+
+        # Find top product risk
+        top_product_risk = "Unknown"
+        if churn_by_products:
+            top_product_risk = max(churn_by_products.items(), key=lambda x: x[1])[0]
 
         # Check if we're in demo mode
         if not OPENAI_ENDPOINT or OPENAI_ENDPOINT == "YOUR_OPENAI_ENDPOINT":
@@ -1022,6 +1039,7 @@ async def generate_dashboard_insights_tool(args: dict) -> list[TextContent]:
             <h4 class="text-white font-medium mb-2">Key Risk Factors</h4>
             <ul class="list-disc pl-5 mb-4 space-y-1">
                 <li><strong>Geographic Concentration:</strong> {top_country} shows the highest volatility.</li>
+                <li><strong>Product Strategy:</strong> Customers with {top_product_risk} are showing elevated churn signals.</li>
                 <li><strong>Revenue Exposure:</strong> ${revenue_at_risk:,.0f} in annual revenue is currently at risk.</li>
             </ul>
 
@@ -1042,12 +1060,11 @@ async def generate_dashboard_insights_tool(args: dict) -> list[TextContent]:
 
 Metrics:
 - Total Analyzed: {total_customers}
-- Total Analyzed: {total_customers}
-- High Risk Customers: {high_risk_count}
-- Revenue at Risk: ${revenue_at_risk:,.0f}
 - High Risk Customers: {high_risk_count}
 - Revenue at Risk: ${revenue_at_risk:,.0f}
 - Top Risk Region: {top_country}
+- Product Risk Distribution: {json.dumps(churn_by_products)}
+- Credit Score Risk Distribution: {json.dumps(churn_by_credit_score)}
 
 Format Requirements:
 - Use <h4> for headers (class="text-white font-medium mb-2")
