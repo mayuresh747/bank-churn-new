@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { DashboardMetrics, Customer } from '../api';
-import { Users, AlertTriangle, DollarSign, Activity, Globe, UserPlus } from 'lucide-react';
+import { Users, AlertTriangle, DollarSign, Activity, Globe, UserPlus, CreditCard, ShoppingBag } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export function Dashboard({ customers }: { customers?: Customer[] }) {
@@ -26,6 +26,8 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
 
                         const countryCount: Record<string, number> = {};
                         const ageGroupCount: Record<string, number> = {};
+                        const productsCount: Record<string, number> = {};
+                        const creditScoreCount: Record<string, number> = {};
 
                         highRisk.forEach(c => {
                             const country = c.country || 'Unknown';
@@ -39,6 +41,16 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
                             else if (c.age < 65) ageGroup = "55-64";
                             else ageGroup = "65+";
                             ageGroupCount[ageGroup] = (ageGroupCount[ageGroup] || 0) + 1;
+
+                            const prodKey = c.products_number > 0 ? `${c.products_number} Products` : "No Products";
+                            productsCount[prodKey] = (productsCount[prodKey] || 0) + 1;
+
+                            let csBand = "Unknown";
+                            if (c.credit_score < 500) csBand = "< 500";
+                            else if (c.credit_score < 600) csBand = "500-600";
+                            else if (c.credit_score < 700) csBand = "600-700";
+                            else csBand = "> 700";
+                            creditScoreCount[csBand] = (creditScoreCount[csBand] || 0) + 1;
                         });
 
                         // Find top risk country
@@ -57,7 +69,9 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
                             high_risk_count: highRiskCount,
                             revenue_at_risk: revenueAtRisk,
                             churn_by_country: countryCount,
-                            churn_by_age_group: ageGroupCount
+                            churn_by_age_group: ageGroupCount,
+                            churn_by_products: productsCount,
+                            churn_by_credit_score: creditScoreCount
                         };
 
                         setMetrics(localMetrics);
@@ -71,7 +85,9 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
                                 average_risk: localMetrics.average_churn_risk,
                                 high_risk_count: localMetrics.high_risk_count,
                                 revenue_at_risk: localMetrics.revenue_at_risk,
-                                top_risk_country: topCountry
+                                top_risk_country: topCountry,
+                                churn_by_products: localMetrics.churn_by_products,
+                                churn_by_credit_score: localMetrics.churn_by_credit_score
                             });
                             setAiInsights(insights);
                         } catch (error) {
@@ -117,7 +133,9 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
                 average_risk: metrics.average_churn_risk,
                 high_risk_count: metrics.high_risk_count,
                 revenue_at_risk: metrics.revenue_at_risk,
-                top_risk_country: topCountry
+                top_risk_country: topCountry,
+                churn_by_products: metrics.churn_by_products,
+                churn_by_credit_score: metrics.churn_by_credit_score
             });
             setAiInsights(insights);
         } catch (error) {
@@ -139,6 +157,13 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
         const order = ["18-24", "25-34", "35-44", "45-54", "55-64", "65+", "Unknown"];
         return order.indexOf(a[0]) - order.indexOf(b[0]);
     });
+
+    const sortedCreditScores = Object.entries(metrics.churn_by_credit_score || {}).sort((a, b) => {
+        const order = ["< 500", "500-600", "600-700", "> 700", "Unknown"];
+        return order.indexOf(a[0]) - order.indexOf(b[0]);
+    });
+
+    const sortedProducts = Object.entries(metrics.churn_by_products || {}).sort((a, b) => a[0].localeCompare(b[0]));
 
     return (
         <div className="space-y-6">
@@ -213,6 +238,62 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
                                             initial={{ width: 0 }}
                                             animate={{ width: `${metrics.high_risk_count > 0 ? (count / metrics.high_risk_count) * 100 : 0}%` }}
                                             className="h-full bg-gradient-to-r from-orange-500 to-red-500"
+                                        />
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
+
+                <div className="glass-panel rounded-2xl p-6">
+                    <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                        <ShoppingBag size={18} className="text-pink-400" />
+                        Churn Risk by Products
+                    </h3>
+                    <div className="space-y-4">
+                        {sortedProducts.length === 0 ? (
+                            <div className="text-slate-500 text-center py-8">No high risk customers found</div>
+                        ) : (
+                            sortedProducts.map(([product, count]) => (
+                                <div key={product} className="space-y-2">
+                                    <div className="flex justify-between text-sm">
+                                        <span>{product}</span>
+                                        <span className="text-slate-400">{count} High Risk</span>
+                                    </div>
+                                    <div className="h-2 bg-white/5 rounded-full overflow-hidden">
+                                        <motion.div
+                                            initial={{ width: 0 }}
+                                            animate={{ width: `${metrics.high_risk_count > 0 ? (count / metrics.high_risk_count) * 100 : 0}%` }}
+                                            className="h-full bg-gradient-to-r from-pink-500 to-rose-500"
+                                        />
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
+
+                <div className="glass-panel rounded-2xl p-6">
+                    <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                        <CreditCard size={18} className="text-green-400" />
+                        Churn Risk by Credit Score
+                    </h3>
+                    <div className="space-y-4">
+                        {sortedCreditScores.length === 0 ? (
+                            <div className="text-slate-500 text-center py-8">No high risk customers found</div>
+                        ) : (
+                            sortedCreditScores.map(([band, count]) => (
+                                <div key={band} className="space-y-2">
+                                    <div className="flex justify-between text-sm">
+                                        <span>{band}</span>
+                                        <span className="text-slate-400">{count} High Risk</span>
+                                    </div>
+                                    <div className="h-2 bg-white/5 rounded-full overflow-hidden">
+                                        <motion.div
+                                            initial={{ width: 0 }}
+                                            animate={{ width: `${metrics.high_risk_count > 0 ? (count / metrics.high_risk_count) * 100 : 0}%` }}
+                                            className="h-full bg-gradient-to-r from-green-500 to-emerald-500"
                                         />
                                     </div>
                                 </div>

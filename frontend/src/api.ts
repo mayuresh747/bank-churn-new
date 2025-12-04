@@ -45,6 +45,8 @@ export interface DashboardMetrics {
     revenue_at_risk: number;
     churn_by_country: Record<string, number>;
     churn_by_age_group: Record<string, number>;
+    churn_by_products: Record<string, number>;
+    churn_by_credit_score: Record<string, number>;
 }
 
 export const api = {
@@ -136,7 +138,9 @@ export const api = {
         average_risk: number,
         high_risk_count: number,
         revenue_at_risk: number,
-        top_risk_country: string
+        top_risk_country: string,
+        churn_by_products?: Record<string, number>,
+        churn_by_credit_score?: Record<string, number>
     }) => {
         const response = await axios.post(`${API_URL}/generate-dashboard-insights`, metrics);
         return response.data;

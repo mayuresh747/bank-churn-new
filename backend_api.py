@@ -222,6 +222,8 @@ class DashboardMetrics(BaseModel):
     revenue_at_risk: float
     churn_by_country: Dict[str, int]
     churn_by_age_group: Dict[str, int]
+    churn_by_products: Dict[str, int]
+    churn_by_credit_score: Dict[str, int]
 
 class BatchPredictionRequest(BaseModel):
     customer_ids: List[str]
@@ -238,6 +240,8 @@ async def get_dashboard_metrics():
     revenue_at_risk = 0.0
     churn_by_country = {}
     churn_by_age_group = {}
+    churn_by_products = {}
+    churn_by_credit_score = {}
     
     for c in customers:
         # Simulate a risk score for aggregation (since we don't store predictions yet)
@@ -266,6 +270,18 @@ async def get_dashboard_metrics():
 
             churn_by_age_group[age_group] = churn_by_age_group.get(age_group, 0) + 1
 
+            # Products count logic
+            prod_key = f"{c.products_number} Products" if c.products_number > 0 else "No Products"
+            churn_by_products[prod_key] = churn_by_products.get(prod_key, 0) + 1
+
+            # Credit score banding logic
+            cs_band = "Unknown"
+            if c.credit_score < 500: cs_band = "< 500"
+            elif c.credit_score < 600: cs_band = "500-600"
+            elif c.credit_score < 700: cs_band = "600-700"
+            else: cs_band = "> 700"
+            churn_by_credit_score[cs_band] = churn_by_credit_score.get(cs_band, 0) + 1
+
         churn_by_country[c.country] = churn_by_country.get(c.country, 0) + (1 if prob > 0.5 else 0)
 
     return DashboardMetrics(
@@ -274,7 +290,9 @@ async def get_dashboard_metrics():
         high_risk_count=high_risk_count,
         revenue_at_risk=revenue_at_risk,
         churn_by_country=churn_by_country,
-        churn_by_age_group=churn_by_age_group
+        churn_by_age_group=churn_by_age_group,
+        churn_by_products=churn_by_products,
+        churn_by_credit_score=churn_by_credit_score
     )
 
 @app.post("/api/batch-predict")
@@ -424,6 +442,8 @@ class DashboardInsightsRequest(BaseModel):
     high_risk_count: int
     revenue_at_risk: float
     top_risk_country: str
+    churn_by_products: Optional[Dict[str, int]] = None
+    churn_by_credit_score: Optional[Dict[str, int]] = None
 
 @app.post("/api/generate-dashboard-insights")
 async def generate_dashboard_insights(request: DashboardInsightsRequest):
