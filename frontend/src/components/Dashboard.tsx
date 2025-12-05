@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { DashboardMetrics, Customer } from '../api';
-import { Users, AlertTriangle, DollarSign, Activity, Globe, UserPlus, CreditCard, ShoppingBag } from 'lucide-react';
+import { Users, AlertTriangle, DollarSign, Activity, Globe, UserPlus, CreditCard, ShoppingBag, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 
-export function Dashboard({ customers }: { customers?: Customer[] }) {
+export function Dashboard({ customers, onNavigate }: { customers?: Customer[], onNavigate?: (tab: any) => void }) {
     const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
     const [loading, setLoading] = useState(true);
     const [aiInsights, setAiInsights] = useState<string | null>(null);
@@ -302,7 +302,7 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
                     </div>
                 </div>
 
-                <div className="glass-panel rounded-2xl p-6 lg:col-span-2">
+                <div className="glass-panel rounded-2xl p-6 lg:col-span-2 relative">
                     <div className="flex items-center justify-between mb-4">
                         <h3 className="text-lg font-semibold flex items-center gap-2">
                             <Activity size={18} className="text-purple-400" />
@@ -333,6 +333,18 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
                             {metrics.total_customers > 0
                                 ? "Unable to generate insights. Check Azure OpenAI configuration."
                                 : "Run Batch Analysis to generate insights."}
+                        </div>
+                    )}
+
+                    {onNavigate && (
+                        <div className="absolute bottom-4 right-4">
+                            <button
+                                onClick={() => onNavigate('futurescopes')}
+                                className="flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 rounded-lg text-xs font-bold text-white transition-all shadow-lg hover:scale-105"
+                            >
+                                <Sparkles size={14} />
+                                Future Scopes
+                            </button>
                         </div>
                     )}
                 </div>

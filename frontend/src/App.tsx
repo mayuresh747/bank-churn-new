@@ -6,10 +6,11 @@ import { motion, AnimatePresence } from 'framer-motion';
 import clsx from 'clsx';
 import { Dashboard } from './components/Dashboard';
 import { BatchAnalysis } from './components/BatchAnalysis';
+import { FutureScopes } from './components/FutureScopes';
 
 function App() {
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'customers' | 'batch'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'customers' | 'batch' | 'futurescopes'>('dashboard');
 
   // Customer View State
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
@@ -129,9 +130,11 @@ function App() {
 
         {/* Content Area */}
         <main>
-          {activeTab === 'dashboard' && <Dashboard customers={customers} />}
+          {activeTab === 'dashboard' && <Dashboard customers={customers} onNavigate={setActiveTab} />}
 
           {activeTab === 'batch' && <BatchAnalysis customers={customers} onCustomersUpdate={setCustomers} />}
+
+          {activeTab === 'futurescopes' && <FutureScopes />}
 
           {activeTab === 'customers' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
