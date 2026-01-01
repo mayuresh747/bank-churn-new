@@ -96,8 +96,8 @@ function App() {
 
       <div className="relative z-10 max-w-7xl mx-auto space-y-8">
         {/* Header */}
-        <header className="flex items-center justify-between">
-          <div>
+        <header className="flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="text-center md:text-left">
             <h1 className="text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400">
               Bank Churn AI
             </h1>
@@ -105,7 +105,7 @@ function App() {
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex bg-white/5 p-1 rounded-xl backdrop-blur-md border border-white/10">
+          <div className="flex flex-wrap justify-center bg-white/5 p-1 rounded-xl backdrop-blur-md border border-white/10 overflow-x-auto max-w-full">
             <NavButton
               active={activeTab === 'customers'}
               onClick={() => setActiveTab('customers')}

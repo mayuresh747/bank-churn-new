@@ -343,12 +343,14 @@ export function Dashboard({ customers }: { customers?: Customer[] }) {
 
 function DashboardCard({ title, value, icon, alert = false }: { title: string, value: string | number, icon: any, alert?: boolean }) {
     return (
-        <div className={`glass-panel rounded-2xl p-6 ${alert ? 'border-red-500/30 bg-red-500/5' : ''}`}>
-            <div className="flex justify-between items-start mb-4">
-                <div className="p-2 bg-white/5 rounded-lg">{icon}</div>
-                {alert && <span className="px-2 py-1 bg-red-500/20 text-red-400 text-xs rounded-full">Action Needed</span>}
+        <div className={`glass-panel rounded-2xl p-6 h-full flex flex-col justify-between ${alert ? 'border-red-500/30 bg-red-500/5' : ''}`}>
+            <div>
+                <div className="flex justify-between items-start mb-4">
+                    <div className="p-2 bg-white/5 rounded-lg">{icon}</div>
+                    {alert && <span className="px-2 py-1 bg-red-500/20 text-red-400 text-xs rounded-full">Action Needed</span>}
+                </div>
+                <div className="text-slate-400 text-sm mb-1">{title}</div>
             </div>
-            <div className="text-slate-400 text-sm mb-1">{title}</div>
             <div className="text-3xl font-bold text-white">{value}</div>
         </div>
     );
