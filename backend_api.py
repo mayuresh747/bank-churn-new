@@ -301,25 +301,35 @@ async def batch_predict(request: BatchPredictionRequest):
     customers = await get_customers()
     customer_map = {c.customer_id: c for c in customers}
     
-    for cid in request.customer_ids:
-        if cid in customer_map:
-            c = customer_map[cid]
-            # Call prediction tool for each (in parallel would be better for prod)
-            pred = await mcp_worker.call_tool("predict_churn", {
-                "customer_id": c.customer_id,
-                "credit_score": c.credit_score,
-                "country": c.country,
-                "gender": c.gender,
-                "age": c.age,
-                "tenure": c.tenure,
-                "balance": c.balance,
-                "num_products": c.products_number,
-                "has_credit_card": c.credit_card,
-                "is_active": c.active_member,
-                "salary": c.estimated_salary
-            })
-            results.append(pred)
+    # Limit concurrency to prevent "thundering herd"
+    sem = asyncio.Semaphore(10)
+
+    async def predict_with_limit(cid):
+        async with sem:
+            if cid in customer_map:
+                c = customer_map[cid]
+                return await mcp_worker.call_tool("predict_churn", {
+                    "customer_id": c.customer_id,
+                    "credit_score": c.credit_score,
+                    "country": c.country,
+                    "gender": c.gender,
+                    "age": c.age,
+                    "tenure": c.tenure,
+                    "balance": c.balance,
+                    "num_products": c.products_number,
+                    "has_credit_card": c.credit_card,
+                    "is_active": c.active_member,
+                    "salary": c.estimated_salary
+                })
+            return None
+
+    tasks = [predict_with_limit(cid) for cid in request.customer_ids if cid in customer_map]
             
+    if tasks:
+        results = await asyncio.gather(*tasks)
+        # Filter out None results if any (though loop condition handles it)
+        results = [r for r in results if r is not None]
+
     return results
 
 from fastapi import UploadFile, File
