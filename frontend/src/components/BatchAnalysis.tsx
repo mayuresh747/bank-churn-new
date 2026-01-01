@@ -218,9 +218,9 @@ export function BatchAnalysis({ customers: propsCustomers, onCustomersUpdate }: 
     return (
         <div className="space-y-6">
             {/* Header with Actions */}
-            <div className="flex justify-between items-center">
+            <div className="flex flex-wrap justify-between items-center gap-4">
                 <h2 className="text-2xl font-bold text-white">Batch Analysis</h2>
-                <div className="flex gap-3">
+                <div className="flex flex-wrap gap-3">
                     <input
                         ref={fileInputRef}
                         type="file"
@@ -230,52 +230,50 @@ export function BatchAnalysis({ customers: propsCustomers, onCustomersUpdate }: 
                     />
                     <button
                         onClick={() => fileInputRef.current?.click()}
-                        className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg font-medium"
+                        className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg font-medium transition-colors"
+                        title="Upload a CSV file with customer data"
                     >
                         <Upload size={18} /> Upload CSV
                     </button>
 
-                    {customers.length > 0 && (
-                        <>
-                            <button
-                                onClick={handleRunAnalysis}
-                                disabled={processing}
-                                className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg font-medium disabled:opacity-50"
-                            >
-                                {processing ? <Loader size={18} className="animate-spin" /> : <Play size={18} />}
-                                Run Analysis ({customers.length})
-                            </button>
+                    <button
+                        onClick={handleRunAnalysis}
+                        disabled={processing || customers.length === 0}
+                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        title={customers.length === 0 ? "Upload customers first" : "Run risk analysis on selected customers"}
+                    >
+                        {processing ? <Loader size={18} className="animate-spin" /> : <Play size={18} />}
+                        Run Analysis ({customers.length})
+                    </button>
 
-                            {analyzedCount > 0 && (
-                                <>
-                                    <button
-                                        onClick={handleGenerateMessages}
-                                        disabled={generatingMessages || selectedCount === 0}
-                                        className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 hover:opacity-90 rounded-lg font-medium disabled:opacity-50"
-                                    >
-                                        {generatingMessages ? <Loader size={18} className="animate-spin" /> : <Mail size={18} />}
-                                        Generate Messages ({selectedCount})
-                                    </button>
+                    <button
+                        onClick={handleGenerateMessages}
+                        disabled={generatingMessages || selectedCount === 0 || analyzedCount === 0}
+                        className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 hover:opacity-90 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        title={analyzedCount === 0 ? "Run analysis first" : selectedCount === 0 ? "Select customers first" : "Generate retention messages"}
+                    >
+                        {generatingMessages ? <Loader size={18} className="animate-spin" /> : <Mail size={18} />}
+                        Generate Messages ({selectedCount})
+                    </button>
 
-                                    <button
-                                        onClick={handleSendEmails}
-                                        disabled={sendingEmails || !customers.some(c => c.selected && c.message)}
-                                        className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-500 rounded-lg font-medium disabled:opacity-50"
-                                    >
-                                        {sendingEmails ? <Loader size={18} className="animate-spin" /> : <Mail size={18} />}
-                                        Send Emails
-                                    </button>
+                    <button
+                        onClick={handleSendEmails}
+                        disabled={sendingEmails || !customers.some(c => c.selected && c.message)}
+                        className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-500 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        title={!customers.some(c => c.selected && c.message) ? "Generate messages for selected customers first" : "Send emails to selected customers"}
+                    >
+                        {sendingEmails ? <Loader size={18} className="animate-spin" /> : <Mail size={18} />}
+                        Send Emails
+                    </button>
 
-                                    <button
-                                        onClick={downloadCSV}
-                                        className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg font-medium"
-                                    >
-                                        <Download size={18} /> Export
-                                    </button>
-                                </>
-                            )}
-                        </>
-                    )}
+                    <button
+                        onClick={downloadCSV}
+                        disabled={analyzedCount === 0}
+                        className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg font-medium disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                        title={analyzedCount === 0 ? "Run analysis first to export results" : "Export results to CSV"}
+                    >
+                        <Download size={18} /> Export
+                    </button>
                 </div>
             </div>
 
@@ -296,7 +294,7 @@ export function BatchAnalysis({ customers: propsCustomers, onCustomersUpdate }: 
                     <table className="w-full text-left">
                         <thead className="bg-white/5 text-slate-400">
                             <tr>
-                                <th className="p-4">
+                                <th className="p-4 w-12">
                                     <input
                                         type="checkbox"
                                         onChange={(e) => handleSelectAll(e.target.checked)}
@@ -304,15 +302,15 @@ export function BatchAnalysis({ customers: propsCustomers, onCustomersUpdate }: 
                                             customers.length > 0 &&
                                             customers.every(c => c.selected)
                                         }
-                                        className="w-4 h-4"
+                                        className="w-4 h-4 rounded border-gray-600 bg-gray-700 text-blue-600 focus:ring-blue-500"
                                     />
                                 </th>
-                                <th className="p-4">Customer</th>
-                                <th className="p-4">Email</th>
-                                <th className="p-4">Country</th>
-                                <th className="p-4">Risk Level</th>
-                                <th className="p-4">Message</th>
-                                <th className="p-4">Actions</th>
+                                <th className="p-4 text-left">Customer</th>
+                                <th className="p-4 text-left">Email</th>
+                                <th className="p-4 text-left">Country</th>
+                                <th className="p-4 text-left">Risk Level</th>
+                                <th className="p-4 text-left">Message</th>
+                                <th className="p-4 text-left min-w-[150px]">Actions</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-white/5">
